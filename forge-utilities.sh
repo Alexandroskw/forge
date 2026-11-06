@@ -1,5 +1,15 @@
 #!/bin/bash
 
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
+BLUE='\033[0;34m'
+MAGENTA='\033[0;35m'
+CYAN='\033[0;36m'
+BOLD='\033[1m'
+NC='\033[0m' # No Color
+
 # Variables
 DOTFILES_URL="https://github.com/alexandroskw/dotfiles"
 DOTFILES_DIR="$HOME/.dotfiles"
@@ -8,81 +18,93 @@ ALACRITTY_THEMES_DIR="$HOME/.config/alacritty/themes/"
 TPM_URL="https://github.com/tmux-plugins/tpm"
 TPM_DIR="$HOME/.tmux/plugins/tpm/"
 
-set -e
+# Using the same log file
+LOG_FILE="${LOG_FILE:-$(mktemp /tmp/forge_XXXXXX.log)}"
+
+log_message() {
+    echo "$(date): $1" | tee -a "$LOG_FILE"
+}
 
 # Changing to User home directory if you are in the Forge directory
 cd "$HOME"
 
-# Verifying the existance of the repository
-if [ -d "$DOTFILES_DIR" ]; then
-    echo "The dotfiles repository already cloned. Skipping..."
-else
-    echo "Cloning the repo. Wait..."
-    git clone "$DOTFILES_URL" "$DOTFILES_DIR"
-fi
-
+# Verifiying first if 'stow' is installed BEFORE cloning the repo.
 if ! command -v stow &> /dev/null; then
-    echo "Stow is not installed. Exiting the forge..."
+    log_message "[ERROR] Stow not installed."
+    echo -e "${RED}[ERROR]${NC} Stow is not installed. Exiting the forge..."
     exit 1
 fi
 
-# Verifying the cloned repo was successfuly
-if [ $? -eq 0 ]; then
-    echo "Moving to the dotfiles repo for copy the dotfiles"
-    cd "$DOTFILES_DIR"
-    stow alacritty
-    stow nvim
-    stow tmux
-    stow Scripts
-    stow fonts
-else
-    echo "Failed to clone the Dotfiles repository. Exiting..."
-    exit 1
-fi
-
-# Function for clone all the repos
 cloning_repos() {
     local repo_url="$1"
     local dir_target="$2"
-    local repo_name="$3"
-
-    # Verifiying the exact name of the cloned repository
-    if [ -z "$repo_name" ]; then
-        repo_name="$dir_target"
-    fi
+    local repo_name="${3:-$dir_target}"
 
     if [ -d "$dir_target" ]; then
-        echo "The $repo_name already cloned. Skipping..."
-    else
-        echo "Forging the repo $repo_name"
-        git clone "$repo_url" "$dir_target"
+        log_message "[INFO] '$repo_name' already cloned."
+        echo -e "${YELLOW}[INFO]${NC} The $repo_name already cloned. Skipping..."
+        return 0
     fi
 
-    local git_result=$?
-    if [ $git_result -eq 0 ]; then
-        echo "Forge of $repo_name was sucessful"
+    log_message "[INFO] Cloned repo '$repo_name'."
+    if git clone "$repo_url" "$dir_target"; then
+        log_message "[OK] Failed to cloned '$repo_name'."
+        echo -e "${GREEN}[OK]${NC}Forge of $repo_name was sucessful"
     else
-        echo "Failed to clone the $repo_name"
+        log_message "[ERROR] Failed to cloned '$repo_name'."
+        echo -e "${RED}[ERROR]${NC} Failed to clone the $repo_name."
         exit 1
     fi
 }
 
+# Verifying the existance of the repository
+if [ -d "$DOTFILES_DIR" ]; then
+    log_message "[INFO] Dotfiles repo already cloned."
+    echo -e "${BLUE}[INFO]${NC} The dotfiles repository already cloned. Skipping..."
+else
+    if git clone "$DOTFILES_URL" "$DOTFILES_DIR"; then
+        log_message "[INFO] Dotfiles cloned successfuly."
+        echo -e "${GREEN}[INFO]${NC} Cloning the repo. Wait..."
+    else
+        log_message "[ERROR] Failed to clone the repo."
+        exit 1
+    fi
+fi
+
+log_message "[INFO] Moving to the dotfiles directory for apply the symlinks."
+if ! cd "$DOTFILES_DIR"; then
+    log_message "[ERROR] Could not change to '$DOTFILES_DIR'."
+    echo -e "${RED}[ERROR]${NC} Could not change to '$DOTFILES_DIR'. Exiting the forge..."
+    exit 1
+fi
+
+stow alacritty || { log_message "[ERROR] Failed to stow 'alacritty'."; exit 1; }
+stow nvim || { log_message "[ERROR] Failed to stow 'nvim'."; exit 1; }
+stow tmux || { log_message "[ERROR] Failed to stow 'tmux'."; exit 1; }
+stow Scripts || { log_message "[ERROR] Failed to stow 'Scripts'."; exit 1; }
+
+log_message "[OK] All dotfiles adopted successfuly."
+
 # Cloning the Alacritty themes repository
 if ! cloning_repos "$ALACRITTY_THEMES_URL" "$ALACRITTY_THEMES_DIR"; then
-    echo "Failed to clone the Alacritty themes repo"
+    echo -e "Failed to clone the Alacritty themes repo"
     exit 1
 fi
 
 # Cloning the Tmux Plugin Manager repository
 if ! cloning_repos "$TPM_URL" "$TPM_DIR"; then
-    echo "Failed to clone the TPM repo"
+    echo -e "Failed to clone the TPM repo"
     exit 1
 fi
 
+# Cloning 'Drift' a terminal musicplayer repo
+git clone "$DRIFT_MUSICPLAYER_URL"
+
+
 # Installing Rust lang first
-echo "Installing Rust lang"
+echo -e "Installing Rust lang"
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
 # Installing Starship framework
-echo "Installing Starship prompt framework"
+echo -e "Installing Starship prompt framework"
 curl -sS https://starship.rs/install.sh | sh

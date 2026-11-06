@@ -1,5 +1,15 @@
 #!/bin/bash
 
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
+BLUE='\033[0;34m'
+MAGENTA='\033[0;35m'
+CYAN='\033[0;36m'
+BOLD='\033[1m'
+NC='\033[0m' # No Color
+
 logo() {
         cat << "EOF"
         
@@ -14,23 +24,39 @@ logo() {
 EOF
 }
 
+export LOG_FILE=$(mktemp /tmp/forge_XXXXXX.log)
+
+log_message() {
+    echo "$(date): $1" | tee -a "$LOG_FILE"
+}
+
 # Cleaning the terminal and showing the logo
 clear
 logo
 
-set -e
-
 # Updating Fedora
-echo "Updating the system (your password is required). Please wait..."
+echo -e "${YELLOW}[INFO]${NC} Updating the system (your password will be required). \nPlease wait."
 sudo dnf upgrade -y
 sudo dnf autoremove -y
 
 # Cleaning the cache of the DNF package system
 sudo dnf clean all
 
-# The array is "forged" or installed?
+check_dependencies() {
+    local dependencies=("git", "stow", "dnf", "flatpak", "rpm")
+
+    for dependencies in "${dependencies[@]}"; do
+        if ! command -v "$dependencies" &> /dev/null; then
+            log_message "[ERROR] Some dependencies are not installed. Aborting script."
+            echo -e "${RED}[ERROR]${NC} '$dependencies' is required but not installed. Exiting the forge"
+            exit 1
+        fi
+    done
+}
+
+# The array is "forged" (installed)?
 is_forged(){
-    sudo dnf -q "$1" &> /dev/null
+    rpm -q "$1" &> /dev/null
 }
 
 # Function for install all the packages for the pack.conf arrays
@@ -45,54 +71,85 @@ forging_packages() {
     done
 
     if [ ${#to_forge[@]} -ne 0 ]; then
-        echo "Installing: ${to_forge[*]}"
+        log_message "Installing process iniciated."
+        echo -e "${BLUE}[INFO]${NC} Forge starting. ${YELLOW}${to_forge[*]}${NC}"
         sudo dnf install -y "${to_forge[@]}"
     fi
 }
 
-# Necessary arrays for the instalation
-source "$(dirname "$0")/pack.conf"
+# Function for install all flatpak packages
+forging_flatpaks() {
+    local packages=("$@")
+
+    for f in "${packages[@]}";do
+        if ! flatpak list | grep -q "$f"; then
+            echo -e "${BLUE}[INFO]${NC} Forging flatpaks: $f"
+            flatpak install -y "$f"
+        else
+            echo -e "${BLUE}[INFO]${NC} Flatpak ${YELLOW}$(f)${NC} already installed. Skipping..."
+        fi
+    done
+}
+
+# Verifiying dependencies after the update
+check_dependencies
+
+PACK_CONF="$(dirname "$0")/pack.conf"
 
 # Verifiying the pack.conf exists
-if [ ! -f "pack.conf" ]; then
-    echo "The forge can't start. The 'pack.conf' not found"
+if [ ! -f "$PACK_CONF" ]; then
+    log_message "[ERROR] 'pack.conf' not found."
+    echo -e "${RED}[ERROR]${NC} The forge can't start. The ${YELLOW}pack.conf${NC} not found."
     exit 1
 fi
 
+# Necessary arrays for the instalation
+source "$(dirname "$0")/pack.conf"
+
 # Installing the packages
-echo "󰢛 Forging the system utilities"
+echo -e "${MAGENTA}󰢛 Forging the system utilities${NC}"
 forging_packages "${UTILS[@]}"
+log_message "Utilities packages forged"
 
-echo "󰢛 Forging the programming utilities"
+echo -e "${MAGENTA}󰢛 Forging the programming utilities${NC}"
 forging_packages "${PROGRAMMING[@]}"
+log_message "Programming packages forged"
 
-echo "󰢛 Forging the media utilities"
+echo -e "${MAGENTA}󰢛 Forging the media utilities${NC}"
 forging_packages "${MEDIA_UTILS[@]}"
+log_message "Media packages forged"
 
-echo "󰢛 Forging the desktop utilities"
-forging_packages "${DESK_UTILS[@]}"
+echo -e "${MAGENTA}󰢛 Forging the flatpaks${NC}"
+forging_flatpaks "${FLATPAKS[@]}"
+log_message "Flatpaks forged"
 
 # Verifying the existence of folders ".icons", ".themes", ".fonts" for the dotfiles
 for dir in "${DIRECTORIES[@]}"; do
     if [ ! -d "$dir" ]; then
-        echo "The directory $dir not existing. Creating..."
+        log_message "$dir was created."
+        echo -e "${YELLOW}[WARNING]${NC} The directory $dir not existing. Creating..."
         mkdir -p "$dir"
     else
-        echo "The directory already exist. Skipping..."
+        log_message "$dir already exists. It wasn't created."
+        echo -e "${BLUE}[INFO]${NC} The directory already exists. Skipping..."
     fi
 done
 
+FORGE_UTILITIES="$(dirname "$0")/forge-utilities.sh"
 # Cloning the dotfiles repository and verifying the execution permissions
-if [ -f "$(dirname "$0")/forge-utilities.sh" ];then
+if [ -f "$FORGE_UTILITIES" ]; then
     chmod +x "$(dirname "$0")/forge-utilities.sh"
-    "$(dirname "$0")/forge-utilities.sh"
+    "$FORGE_UTILITIES"
 else
-    echo "forge-utilities not found. Skipping the dotfiles configuration..."
+    log_message "'forge-utilities.sh' was not found. Dotfiles will not be installed."
+    echo -e "${RED}[ERROR]${NC} forge-utilities.sh not found. Skipping the dotfiles configuration..."
 fi
 
 # Showing the logo again and a message for reboot the system
 logo
-echo "╔═══════════════════════════════════════════════════════╗"
-echo "║               󰢛 The forge is closed 󰢛                 ║"
-echo "║                 Reboot your system                    ║"
-echo "╚═══════════════════════════════════════════════════════╝"
+
+echo -e "${GREEN}╔═══════════════════════════════════════════════════════╗${NC}"
+echo -e "${GREEN}║               󰢛 The forge is closed 󰢛                 ║${NC}"
+echo -e "${GREEN}║                 Reboot your system                    ║${NC}"
+echo -e "${GREEN}╚═══════════════════════════════════════════════════════╝${NC}"
+echo -e "${BLUE}[INFO]${NC} Log file at: ${LOG_FILE}"
