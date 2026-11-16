@@ -43,7 +43,7 @@ sudo dnf autoremove -y
 sudo dnf clean all
 
 check_dependencies() {
-    local dependencies=("git", "stow", "dnf", "flatpak", "rpm")
+    local dependencies=(git stow dnf flatpak rpm)
 
     for dependencies in "${dependencies[@]}"; do
         if ! command -v "$dependencies" &> /dev/null; then
@@ -73,7 +73,10 @@ forging_packages() {
     if [ ${#to_forge[@]} -ne 0 ]; then
         log_message "Installing process iniciated."
         echo -e "${BLUE}[INFO]${NC} Forge starting. ${YELLOW}${to_forge[*]}${NC}"
-        sudo dnf install -y "${to_forge[@]}"
+        if ! sudo dnf install -y --skip-unavailable "${to_forge[@]}"; then
+            log_message "[WARNING] DNF reported errors installing: ${to_forge[*]}"
+            echo -e "${YELLOW}[WARNING]${NC} DNF reported errors. Continuing..."
+        fi
     fi
 }
 
@@ -81,15 +84,30 @@ forging_packages() {
 forging_flatpaks() {
     local packages=("$@")
 
+    # Installing flatpak if not exists in the system
+    flatpak remote-add --if-not-exists flathub \
+        https://dl.flathub.org/repo/flathub.flatpakrepo
+
     for f in "${packages[@]}";do
-        if ! flatpak list | grep -q "$f"; then
-            echo -e "${BLUE}[INFO]${NC} Forging flatpaks: $f"
-            flatpak install -y "$f"
+        if ! flatpak info --user "$f" &> /dev/null; then
+            echo -e "${BLUE}[INFO]${NC} Flatpak ${YELLOW}${f}${NC} already installed. Skipping..."
         else
-            echo -e "${BLUE}[INFO]${NC} Flatpak ${YELLOW}$(f)${NC} already installed. Skipping..."
+            echo -e "${BLUE}[INFO]${NC} Forging flatpaks: $f"
+            if ! flatpak install --user -y --noninteractive flathub "$f"; then
+                log_message "[WARNING] Failed to install flatpak '$f'."
+                echo -e "${YELLOW}[WARNING]${NC} Could not install $f. Continuing..."
+            fi
         fi
     done
 }
+
+# Installing the base tools for the forge BEFORE checking them
+echo -e "${BLUE}[INFO]${NC} Installing base tools: git, stow flatpak, curl"
+if ! sudo dnf install -y git stow flatpak curl; then
+    log_message "[ERROR] Could not install the base tools."
+    echo -e "${RED}[ERROR]${NC} Could not install the base tools. Exiting the forge."
+    exit 1
+fi
 
 # Verifiying dependencies after the update
 check_dependencies
