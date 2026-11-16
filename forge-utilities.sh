@@ -29,11 +29,13 @@ log_message() {
 cd "$HOME"
 
 # Verifiying first if 'stow' is installed BEFORE cloning the repo.
-if ! command -v stow &> /dev/null; then
-    log_message "[ERROR] Stow not installed."
-    echo -e "${RED}[ERROR]${NC} Stow is not installed. Exiting the forge..."
-    exit 1
-fi
+for d in git stow curl; do
+    if ! command -v "$d" &> /dev/null; then
+        log_message "[ERROR] Stow not installed."
+        echo -e "${RED}[ERROR]${NC} Stow is not installed. Exiting the forge..."
+        exit 1
+    fi
+done
 
 cloning_repos() {
     local repo_url="$1"
@@ -47,8 +49,9 @@ cloning_repos() {
     fi
 
     log_message "[INFO] Cloned repo '$repo_name'."
+
     if git clone "$repo_url" "$dir_target"; then
-        log_message "[OK] Failed to cloned '$repo_name'."
+        log_message "[OK] Cloned '$repo_name'."
         echo -e "${GREEN}[OK]${NC}Forge of $repo_name was sucessful"
     else
         log_message "[ERROR] Failed to cloned '$repo_name'."
@@ -67,9 +70,13 @@ else
         echo -e "${GREEN}[INFO]${NC} Cloning the repo. Wait..."
     else
         log_message "[ERROR] Failed to clone the repo."
+        echo -e "${RED}[ERROR]${NC} Failed to clone the dotfiles repo. Exiting the forge..."
         exit 1
     fi
 fi
+
+cloning_repos "$ALACRITTY_THEMES_URL" "$ALACRITTY_THEMES_URL" "themes" || exit 1
+cloning_repos "$TPM_URL" "$TPM_DIR" "tpm" || exit 1
 
 log_message "[INFO] Moving to the dotfiles directory for apply the symlinks."
 if ! cd "$DOTFILES_DIR"; then
@@ -78,33 +85,34 @@ if ! cd "$DOTFILES_DIR"; then
     exit 1
 fi
 
-stow alacritty || { log_message "[ERROR] Failed to stow 'alacritty'."; exit 1; }
-stow nvim || { log_message "[ERROR] Failed to stow 'nvim'."; exit 1; }
-stow tmux || { log_message "[ERROR] Failed to stow 'tmux'."; exit 1; }
-stow Scripts || { log_message "[ERROR] Failed to stow 'Scripts'."; exit 1; }
+for pkg in alacritty nvim tmux Scripts; do
+    stow "$pkg" || { log_message "[ERROR] Failed to stow '$pkg'."; exit 1; }
+done
 
-log_message "[OK] All dotfiles adopted successfuly."
-
-# Cloning the Alacritty themes repository
-if ! cloning_repos "$ALACRITTY_THEMES_URL" "$ALACRITTY_THEMES_DIR"; then
-    echo -e "Failed to clone the Alacritty themes repo"
-    exit 1
-fi
-
-# Cloning the Tmux Plugin Manager repository
-if ! cloning_repos "$TPM_URL" "$TPM_DIR"; then
-    echo -e "Failed to clone the TPM repo"
-    exit 1
-fi
-
-# Cloning 'Drift' a terminal musicplayer repo
-git clone "$DRIFT_MUSICPLAYER_URL"
-
+log_message "[OK] All dotfiles adopted successfully."
 
 # Installing Rust lang first
-echo -e "Installing Rust lang"
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+if command -v rustup &> /dev/null || [ -x "$HOME/.cargo/bin/rustup" ]; then
+    echo -e "${BLUE}[INFO]${NC} Rust already installed. Skipping..."
+else
+    echo -e "${BLUE}[INFO]${NC} Installing Rust Lang"
+    if curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh ; then
+        log_message "[OK] Rust installed"
+    else
+        log_message "[ERROR] Failed to install Rust"
+        echo -e "${RED}[ERROR]${NC} Failed to install Rust"
+    fi
+fi
 
 # Installing Starship framework
-echo -e "Installing Starship prompt framework"
-curl -sS https://starship.rs/install.sh | sh
+if command -v starship &> /dev/null || [ -x "$HOME/.local/bin/starship" ]; then
+    echo -e "${BLUE}[INFO]${NC} Starship already installed. Skipping..."
+else
+    echo -e "${BLUE}[INFO]${NC} Installing Starship prompt framework"
+    if curl -sS https://starship.rs/install.sh | sh; then
+        log_message "[OK] Starship installed"
+    else
+        log_message "[ERROR] Failed to install Starship"
+        echo -e "${RED}[ERROR]${NC} Failed to install Starship"
+    fi
+fi
