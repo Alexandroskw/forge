@@ -85,9 +85,10 @@ if ! cd "$DOTFILES_DIR"; then
     exit 1
 fi
 
-for pkg in alacritty nvim tmux Scripts; do
-    stow "$pkg" || { log_message "[ERROR] Failed to stow '$pkg'."; exit 1; }
-done
+stow alacritty || { log_message "[ERROR] Failed to stow 'alacritty'."; exit 1; }
+stow nvim || { log_message "[ERROR] Failed to stow 'nvim'."; exit 1; }
+stow tmux || { log_message "[ERROR] Failed to stow 'tmux'."; exit 1; }
+stow Scripts || { log_message "[ERROR] Failed to stow 'Scripts'."; exit 1; }
 
 log_message "[OK] All dotfiles adopted successfully."
 
