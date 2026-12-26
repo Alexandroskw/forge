@@ -24,6 +24,7 @@ logo() {
 EOF
 }
 
+# Creating a log file
 export LOG_FILE=$(mktemp /tmp/forge_XXXXXX.log)
 
 log_message() {
@@ -34,24 +35,42 @@ log_message() {
 clear
 logo
 
-# Updating Fedora
-echo -e "${YELLOW}[INFO]${NC} Updating the system (your password will be required). \nPlease wait."
-sudo dnf upgrade -y
-sudo dnf autoremove -y
+# Updating the system before starting the forge
+echo -e "${YELLOW}[WARN]${NC} Updating the system (your ${RED}password${NC} will be required).\nPlease wait..."
+sudo dnf -y upgrade
 
-# Cleaning the cache of the DNF package system
-sudo dnf clean all
-
+# Func for checking the dependencies before start anything
 check_dependencies() {
-    local dependencies=(git stow dnf flatpak rpm)
+    # Array of core dependencies
+    local dependencies=(git flatpak stow)
 
     for dependencies in "${dependencies[@]}"; do
         if ! command -v "$dependencies" &> /dev/null; then
-            log_message "[ERROR] Some dependencies are not installed. Aborting script."
-            echo -e "${RED}[ERROR]${NC} '$dependencies' is required but not installed. Exiting the forge"
-            exit 1
+            log_message "[ERROR] The dependencies: $dependencies are missing."
+            echo -e "${RED}[ERROR]${NC} The dependencies: $dependencies are missing."
         fi
     done
+
+    read -p "${YELLOW}[WARN]${NC} Do you wanna install the missing dependencies? (y/n): " opt
+    case "$opt" in
+        y)
+            log_message "[INFO] Installing the missing core dependencies."
+            echo -e "${BLUE}[INFO]${NC} Installing the missing core dependencies."
+            if ! command -v "$d"; then
+                sudo dnf install -y "$d" 
+            fi
+            ;;
+        n)
+            log_message "[INFO] Exiting the forge..."
+            echo -e "${BLUE}[INFO]${NC} Exiting the forge..."
+            exit 1
+            ;;
+        *)
+            log_message "[WARN] Please type a valid option."
+            echo -e "${YELLOW}[WARN]${NC} Please type a valid option."
+            exit 1
+            ;;
+    esac
 }
 
 # The array is "forged" (installed)?
