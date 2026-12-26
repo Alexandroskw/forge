@@ -39,7 +39,7 @@ logo
 echo -e "${YELLOW}[WARN]${NC} Updating the system (your ${RED}password${NC} will be required).\nPlease wait..."
 sudo dnf -y upgrade
 
-# Func for checking the dependencies before start anything
+# Checking the core dependencies before start anything
 check_dependencies() {
     # Array of core dependencies
     local dependencies=(git flatpak stow)
@@ -50,27 +50,6 @@ check_dependencies() {
             echo -e "${RED}[ERROR]${NC} The dependencies: $dependencies are missing."
         fi
     done
-
-    read -p "${YELLOW}[WARN]${NC} Do you wanna install the missing dependencies? (y/n): " opt
-    case "$opt" in
-        y)
-            log_message "[INFO] Installing the missing core dependencies."
-            echo -e "${BLUE}[INFO]${NC} Installing the missing core dependencies."
-            if ! command -v "$d"; then
-                sudo dnf install -y "$d" 
-            fi
-            ;;
-        n)
-            log_message "[INFO] Exiting the forge..."
-            echo -e "${BLUE}[INFO]${NC} Exiting the forge..."
-            exit 1
-            ;;
-        *)
-            log_message "[WARN] Please type a valid option."
-            echo -e "${YELLOW}[WARN]${NC} Please type a valid option."
-            exit 1
-            ;;
-    esac
 }
 
 # The array is "forged" (installed)?
@@ -83,18 +62,19 @@ forging_packages() {
     local packages=("$@")
     local to_forge=()
 
-    for f in "${packages[@]}"; do
-        if ! is_forged "$f"; then
-            to_forge+=("$f")
+    for pkg in "${packages[@]}"; do
+        if ! is_forged "$pkg"; then
+            to_forge+=("$pkg")
         fi
     done
 
     if [ ${#to_forge[@]} -ne 0 ]; then
-        log_message "Installing process iniciated."
-        echo -e "${BLUE}[INFO]${NC} Forge starting. ${YELLOW}${to_forge[*]}${NC}"
+        log_message "[INFO] The forge started."
+        echo -e "${BLUE}[INFO]${NC} The forge started. ${YELLOW}${to_forge[*]}${NC}"
+        # If one or more package are not available, will skip the installation of it and continue with other packages
         if ! sudo dnf install -y --skip-unavailable "${to_forge[@]}"; then
-            log_message "[WARNING] DNF reported errors installing: ${to_forge[*]}"
-            echo -e "${YELLOW}[WARNING]${NC} DNF reported errors. Continuing..."
+            log_message "[WARN] DNF reported errors installing: ${to_forge[*]}"
+            echo -e "${YELLOW}[WARN]${NC} DNF reported errors."
         fi
     fi
 }
@@ -107,55 +87,59 @@ forging_flatpaks() {
     flatpak remote-add --if-not-exists flathub \
         https://dl.flathub.org/repo/flathub.flatpakrepo
 
+    # Verifiying if the flatpak are already installed
     for f in "${packages[@]}";do
-        if ! flatpak info --user "$f" &> /dev/null; then
-            echo -e "${BLUE}[INFO]${NC} Flatpak ${YELLOW}${f}${NC} already installed. Skipping..."
+        if ! flatpak info "$f" &> /dev/null; then
+            echo -e "${BLUE}[INFO]${NC} Flatpak $f already installed. Skipping..."
         else
             echo -e "${BLUE}[INFO]${NC} Forging flatpaks: $f"
-            if ! flatpak install --user -y --noninteractive flathub "$f"; then
-                log_message "[WARNING] Failed to install flatpak '$f'."
-                echo -e "${YELLOW}[WARNING]${NC} Could not install $f. Continuing..."
+            if ! flatpak install --noninteractive "$f"; then
+                log_message "[WARN] Failed to install flatpak '$f'."
+                echo -e "${YELLOW}[WARN]${NC} Failed to install flatpak $f."
             fi
         fi
     done
 }
 
-# Installing the base tools for the forge BEFORE checking them
-echo -e "${BLUE}[INFO]${NC} Installing base tools: git, stow flatpak, curl"
-if ! sudo dnf install -y git stow flatpak curl; then
-    log_message "[ERROR] Could not install the base tools."
-    echo -e "${RED}[ERROR]${NC} Could not install the base tools. Exiting the forge."
+# Verifiying if the core dependencies are installed
+check_dependencies
+
+# Installing the missing core dependencies for the forge after checking them
+echo -e "${BLUE}[INFO]${NC} Installing base tools: git, stow, flatpak"
+if ! sudo dnf install -y git stow flatpak; then
+    log_message "[ERROR] Could not install the core tools. Exiting the forge."
+    echo -e "${RED}[ERROR]${NC} Could not install the core tools. Exiting the forge."
     exit 1
 fi
 
-# Verifiying dependencies after the update
-check_dependencies
-
 PACK_CONF="$(dirname "$0")/pack.conf"
 
-# Verifiying the pack.conf exists
-if [ ! -f "$PACK_CONF" ]; then
-    log_message "[ERROR] 'pack.conf' not found."
+# Verifiying the pack.conf file exists
+if [[ ! -f "$PACK_CONF" ]]; then
+    log_message "[ERROR] The forge cant't start. 'pack.conf' not found."
     echo -e "${RED}[ERROR]${NC} The forge can't start. The ${YELLOW}pack.conf${NC} not found."
     exit 1
 fi
 
-# Necessary arrays for the instalation
+# Necessary config file for the instalation
 source "$(dirname "$0")/pack.conf"
 
-# Installing the packages
+# Installing the Utilities packages
 echo -e "${MAGENTA}󰢛 Forging the system utilities${NC}"
 forging_packages "${UTILS[@]}"
 log_message "Utilities packages forged"
 
+# Installing the Programming packages
 echo -e "${MAGENTA}󰢛 Forging the programming utilities${NC}"
 forging_packages "${PROGRAMMING[@]}"
 log_message "Programming packages forged"
 
+# Installing the Media packages
 echo -e "${MAGENTA}󰢛 Forging the media utilities${NC}"
 forging_packages "${MEDIA_UTILS[@]}"
 log_message "Media packages forged"
 
+# Installing the Flatpak packages
 echo -e "${MAGENTA}󰢛 Forging the flatpaks${NC}"
 forging_flatpaks "${FLATPAKS[@]}"
 log_message "Flatpaks forged"
