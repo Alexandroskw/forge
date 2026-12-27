@@ -144,21 +144,9 @@ echo -e "${MAGENTA}󰢛 Forging the flatpaks${NC}"
 forging_flatpaks "${FLATPAKS[@]}"
 log_message "Flatpaks forged"
 
-# Verifying the existence of folders ".icons", ".themes", ".fonts" for the dotfiles
-for dir in "${DIRECTORIES[@]}"; do
-    if [ ! -d "$dir" ]; then
-        log_message "$dir was created."
-        echo -e "${YELLOW}[WARNING]${NC} The directory $dir not existing. Creating..."
-        mkdir -p "$dir"
-    else
-        log_message "$dir already exists. It wasn't created."
-        echo -e "${BLUE}[INFO]${NC} The directory already exists. Skipping..."
-    fi
-done
-
 FORGE_UTILITIES="$(dirname "$0")/forge-utilities.sh"
 # Cloning the dotfiles repository and verifying the execution permissions
-if [ -f "$FORGE_UTILITIES" ]; then
+if [[ -f "$FORGE_UTILITIES" ]]; then
     chmod +x "$(dirname "$0")/forge-utilities.sh"
     "$FORGE_UTILITIES"
 else
