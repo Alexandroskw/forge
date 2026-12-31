@@ -151,8 +151,8 @@ FORGE_UTILITIES="$(dirname "$0")/forge-utilities.sh"
 if [[ -f "$FORGE_UTILITIES" ]]; then
     chmod +x "$(dirname "$0")/forge-utilities.sh"
     "$FORGE_UTILITIES"
-    log_message "[OK] 'forge-utilities.sh' was successfuly enabled execution permission"
-    echo -e "${GREEN}[OK]${NC} ${CYAN}'forge-utilities.sh'${NC} was successfuly enabled execution permission"
+    log_message "[OK] 'forge-utilities.sh' was successfully enabled execution permission"
+    echo -e "${GREEN}[OK]${NC} ${CYAN}'forge-utilities.sh'${NC} was successfully enabled execution permission"
 else
     log_message "[ERROR] 'forge-utilities.sh' was not found. Dotfiles will not be installed."
     echo -e "${RED}[ERROR]${NC} forge-utilities.sh not found. Dotfiles will not be installed."
@@ -165,4 +165,4 @@ echo -e "${GREEN}╔════════════════════
 echo -e "${GREEN}║               󰢛 The forge is closed 󰢛                 ║${NC}"
 echo -e "${GREEN}║                 Reboot your system                    ║${NC}"
 echo -e "${GREEN}╚═══════════════════════════════════════════════════════╝${NC}"
-echo -e "${BLUE}[INFO]${NC} Log file at: ${LOG_FILE}"
+echo -e "${BLUE}[INFO]${NC} Log file at: ${LOG_FILE}.\n ${CYAN}Highly recomended check the log file.${NC}"
