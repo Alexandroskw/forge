@@ -17,6 +17,8 @@ ALACRITTY_THEMES_URL="https://github.com/alacritty/alacritty-theme.git"
 ALACRITTY_THEMES_DIR="$HOME/.config/alacritty/themes/"
 TPM_URL="https://github.com/tmux-plugins/tpm.git"
 TPM_DIR="$HOME/.tmux/plugins/tpm/"
+DRIFT_URL="https://github.com/drift-hq/drift.git"
+DRIFT_DIR="$HOME/drift"
 
 # Using the same log file
 LOG_FILE="${LOG_FILE:-$(mktemp /tmp/forge_XXXXXX.log)}"
@@ -65,8 +67,8 @@ if [[ -d "$DOTFILES_DIR" ]]; then
     echo -e "${YELLOW}[WARN]${NC} Dotfiles repository already cloned."
 else
     if git clone "$DOTFILES_URL" "$DOTFILES_DIR"; then
-        log_message "[OK] Dotfiles cloned successfuly."
-        echo -e "${GREEN}[OK]${NC} Dotfiles cloned successful."
+        log_message "[OK] Dotfiles cloned successfully."
+        echo -e "${GREEN}[OK]${NC} Dotfiles cloned successfully."
     else
         log_message "[ERROR] Failed to clone the Dotfiles repository."
         echo -e "${RED}[ERROR]${NC} Failed to clone the Dotfiles repository."
@@ -76,6 +78,7 @@ fi
 
 cloning_repos "$ALACRITTY_THEMES_URL" "$ALACRITTY_THEMES_URL" "themes" || exit 1
 cloning_repos "$TPM_URL" "$TPM_DIR" "tpm" || exit 1
+cloning_repos "$DRIFT_URL" "$DRIFT_DIR" "drift" || exit 1
 
 log_message "[INFO] Moving to the dotfiles directory for apply the stow."
 echo -e "${MAGENTA}[INFO]${NC} Moving to the dotfiles directory for apply the stow."
@@ -114,7 +117,7 @@ if ! stow -d bashrc; then
 fi
 
 log_message "[OK] All dotfiles adopted successfully."
-echo -e "${GREEN}[OK]${NC} All dotfiles adopted successfuly."
+echo -e "${GREEN}[OK]${NC} All dotfiles adopted successfully."
 
 # Installing Rust lang first
 if command -v rustup &> /dev/null || [[ -x "$HOME/.cargo/bin/rustup" ]]; then
@@ -143,4 +146,20 @@ else
         log_message "[ERROR] Failed to install Starship"
         echo -e "${RED}[ERROR]${NC} Failed to install Starship"
     fi
+fi
+
+# Installing Drift Music Player in the PATH
+if [[ -z "${DRIFT_DIR:-}" || ! -d "$DRIFT_DIR" ]]; then
+    log_message "[ERROR] drift music player not cloned."
+    echo -e "${RED}[ERROR]${NC} drift music player not cloned."
+    exit 1
+fi
+
+if cargo install --path "$DRIFT_DIR"; then
+    log_message "[OK] Drift Music Player installed in the PATH successfully."
+    echo -e "${GREEN}[OK]${NC} drift music player installed in the ${CYAN}PATH${NC} successfully."
+else
+    log_message "[ERROR] Drift Music Player can't be installed in the PATH successfully."
+    echo -e "${RED}[ERROR]${NC} Drift Music Player can't be installed in the ${CYAN}PATH${NC} successfully."
+    exit 1
 fi
