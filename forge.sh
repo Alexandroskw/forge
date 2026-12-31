@@ -36,7 +36,7 @@ clear
 logo
 
 # Updating the system before starting the forge
-echo -e "${YELLOW}[WARN]${NC} Updating the system (your ${RED}password${NC} will be required).\nPlease wait..."
+echo -e "${YELLOW}[WARN]${NC} Updating the system (your ${MAGENTA}password${NC} will be required).\nPlease wait..."
 sudo dnf -y upgrade
 
 # Checking the core dependencies before start anything
@@ -48,6 +48,7 @@ check_dependencies() {
         if ! command -v "$dependencies" &> /dev/null; then
             log_message "[ERROR] The dependencies: $dependencies are missing."
             echo -e "${RED}[ERROR]${NC} The dependencies: $dependencies are missing."
+            return 1
         fi
     done
 }
@@ -68,7 +69,7 @@ forging_packages() {
         fi
     done
 
-    if [ ${#to_forge[@]} -ne 0 ]; then
+    if [[ ${#to_forge[@]} -ne 0 ]]; then
         log_message "[INFO] The forge started."
         echo -e "${BLUE}[INFO]${NC} The forge started. ${YELLOW}${to_forge[*]}${NC}"
         # If one or more package are not available, will skip the installation of it and continue with other packages
@@ -90,6 +91,7 @@ forging_flatpaks() {
     # Verifiying if the flatpak are already installed
     for f in "${packages[@]}";do
         if ! flatpak info "$f" &> /dev/null; then
+            log_message "[INFO] Flatpak $f already installed."
             echo -e "${BLUE}[INFO]${NC} Flatpak $f already installed. Skipping..."
         else
             echo -e "${BLUE}[INFO]${NC} Forging flatpaks: $f"
@@ -107,7 +109,7 @@ check_dependencies
 # Installing the missing core dependencies for the forge after checking them
 echo -e "${BLUE}[INFO]${NC} Installing base tools: git, stow, flatpak"
 if ! sudo dnf install -y git stow flatpak; then
-    log_message "[ERROR] Could not install the core tools. Exiting the forge."
+    log_message "[ERROR] Could not install the core tools."
     echo -e "${RED}[ERROR]${NC} Could not install the core tools. Exiting the forge."
     exit 1
 fi
@@ -149,9 +151,11 @@ FORGE_UTILITIES="$(dirname "$0")/forge-utilities.sh"
 if [[ -f "$FORGE_UTILITIES" ]]; then
     chmod +x "$(dirname "$0")/forge-utilities.sh"
     "$FORGE_UTILITIES"
+    log_message "[OK] 'forge-utilities.sh' was successfuly enabled execution permission"
+    echo -e "${GREEN}[OK]${NC} ${CYAN}'forge-utilities.sh'${NC} was successfuly enabled execution permission"
 else
-    log_message "'forge-utilities.sh' was not found. Dotfiles will not be installed."
-    echo -e "${RED}[ERROR]${NC} forge-utilities.sh not found. Skipping the dotfiles configuration..."
+    log_message "[ERROR] 'forge-utilities.sh' was not found. Dotfiles will not be installed."
+    echo -e "${RED}[ERROR]${NC} forge-utilities.sh not found. Dotfiles will not be installed."
 fi
 
 # Showing the logo again and a message for reboot the system
