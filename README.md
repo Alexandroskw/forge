@@ -1,39 +1,57 @@
 # FORGE
-Welcome to the **Forge**.
+Welcome to the **Forge** installing script for Fedora systems. All automatically and a minimal user intervention.
 
-## The __problem__
-Every time I install Fedora in a new computer, I always open the terminal and start typing `sudo dnf install ...`
-It's so annoying typing every time the same and remember what packages I missed to install and set my aliases in the
-bash config.
+## The "problem"
+Every time I install Fedora in a new computer, I always open the terminal and start typing `sudo dnf install ...`. \
+It's so annoying typing every time the same and try to remember what packages I need to install and what I missed, and set all the aliases in the `.bashrc` config.
 
-## The __solution__
-Inspired in a YouTube video, I see what I can automatize the installing the all stuff only running a simple bash script.
-So I decided to try it my self and make my own bash script to automatize the installation of my [dotfiles](https://github.com/Alexandroskw/dotfiles)
+## The "solution"
+Inspired in a YouTube video, I saw what I can automatize the installing of the all my configurations (dotfiles) and packages, running only a one bash script. \
+So I decided to try it myself and I made my own bash script to automatize the installation of my [dotfiles](https://www.github.com/Alexandroskw/dotfiles) and packages what I usually use.
 
 ## Usage
-You can use this script if you want. Only you need to clone the repo
+Clone the repository:
+
+```sh
+git clone https://github.com/Alexandroskw/forge.git
 ```
-git clone https://github.com/Alexandroskw/forge
-```
-Once you cloned go to the folder `cd ~/forge` and make executable the file **forge.sh** and then run it
-```
+
+After cloning the repository, go to the directory: `cd ~/forge` and make `forge.sh` file executable with:
+
+```sh
+# Making the 'forge.sh' executable
 chmod +x forge.sh
+# Executing the script
 ./forge.sh
 ```
+
 or
 
-```
+```sh
 chmod +x forge.sh && ./forge.sh
 ```
-The script automatically install the packages, clone the necessary repos for the correct function of my own stuff
 
-> [!NOTE]
-> You should manually stow the `.bashrc` file for avoiding any trouble. But it is a good practice to make a backup of your
-own .bashrc configuration.
+### Prerequisites
+- A fresh Fedora installation
+- Internet connection (obviously)
+- Your password for **sudo** privileges
 
-When the script finished to install all the packages and clone the repos, will ask you to reboot your system for make
-changes effective
+---
 
-> [!WARNING]
-> The script will delete your configurations if you have it for the packages Alacritty, Tmux, NeoVim, Fastfetch and Starship.
-Take your own risk for the use of this script.
+The script will automatically install all the packages and clone the necessary repositories for the correct function of the configurations.
+
+> [!IMPORTANT]
+> The `.bashrc` will be replaced and automatically backedup by the script.
+
+Once the script has finished installing all the packages and cloning the repositories, it will prompt you to reboot the system so that the changes take effect and to avoid any technical issues.
+At the same time, the script generates a log file for debugging or in case of an error; it is strongly recommended that you review it before rebooting the system.
+
+### Core packages installed
+
+|   Name    |          What is it          |
+| :-------: | ---------------------------- |
+| Alacritty | Terminal emulator            |
+| TMUX      | Terminal multiplexor         |
+| Neovim    | Code editor                  |
+| Fastfetch | Fetching system information  |
+| Stow      | Manager of farms of symlinks |
